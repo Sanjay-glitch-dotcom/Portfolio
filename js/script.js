@@ -353,6 +353,105 @@ function initCursorGlow() {
   });
 }
 
+// === 3D PROFILE TILT ===
+function init3DTilt() {
+  const cards = document.querySelectorAll('.tilt-3d');
+  if (!cards.length) return;
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if (window.matchMedia('(pointer: coarse)').matches) return;
+
+  const maxTilt = 10;
+  const maxParallax = 6;
+  const ease = 0.12;
+
+  cards.forEach(card => {
+    let glare = card.querySelector('.tilt-glare');
+    if (!glare) {
+      glare = document.createElement('div');
+      glare.className = 'tilt-glare';
+      glare.setAttribute('aria-hidden', 'true');
+      card.appendChild(glare);
+    }
+
+    let targetRx = 0, targetRy = 0, targetPx = 0, targetPy = 0, targetGlare = 0;
+    let currentRx = 0, currentRy = 0, currentPx = 0, currentPy = 0, currentGlare = 0;
+    let mx = 50, my = 50;
+    let rafId = null;
+
+    function updateFrame() {
+      currentRx += (targetRx - currentRx) * ease;
+      currentRy += (targetRy - currentRy) * ease;
+      currentPx += (targetPx - currentPx) * ease;
+      currentPy += (targetPy - currentPy) * ease;
+      currentGlare += (targetGlare - currentGlare) * ease;
+
+      card.style.setProperty('--rx', `${currentRx.toFixed(3)}deg`);
+      card.style.setProperty('--ry', `${currentRy.toFixed(3)}deg`);
+      card.style.setProperty('--px', `${currentPx.toFixed(2)}px`);
+      card.style.setProperty('--py', `${currentPy.toFixed(2)}px`);
+      card.style.setProperty('--mx', `${mx.toFixed(1)}%`);
+      card.style.setProperty('--my', `${my.toFixed(1)}%`);
+      card.style.setProperty('--glare-alpha', currentGlare.toFixed(3));
+
+      const settled =
+        Math.abs(targetRx - currentRx) < 0.01 &&
+        Math.abs(targetRy - currentRy) < 0.01 &&
+        Math.abs(targetPx - currentPx) < 0.01 &&
+        Math.abs(targetPy - currentPy) < 0.01 &&
+        Math.abs(targetGlare - currentGlare) < 0.005;
+
+      if (!settled) {
+        rafId = requestAnimationFrame(updateFrame);
+      } else {
+        card.style.setProperty('--rx', `${targetRx}deg`);
+        card.style.setProperty('--ry', `${targetRy}deg`);
+        card.style.setProperty('--px', `${targetPx}px`);
+        card.style.setProperty('--py', `${targetPy}px`);
+        card.style.setProperty('--glare-alpha', `${targetGlare}`);
+        rafId = null;
+      }
+    }
+
+    function startLoop() {
+      if (!rafId) rafId = requestAnimationFrame(updateFrame);
+    }
+
+    card.addEventListener('mouseenter', () => {
+      card.classList.add('is-tilting');
+      targetGlare = 1;
+      startLoop();
+    });
+
+    card.addEventListener('mousemove', e => {
+      const rect = card.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const x = (e.clientX - rect.left) / rect.width;
+      const y = (e.clientY - rect.top) / rect.height;
+      const nx = Math.max(-1, Math.min(1, (x - 0.5) * 2));
+      const ny = Math.max(-1, Math.min(1, (y - 0.5) * 2));
+
+      targetRx = -ny * maxTilt;
+      targetRy = nx * maxTilt;
+      targetPx = nx * maxParallax;
+      targetPy = ny * maxParallax;
+      mx = x * 100;
+      my = y * 100;
+      targetGlare = 1;
+      startLoop();
+    });
+
+    card.addEventListener('mouseleave', () => {
+      card.classList.remove('is-tilting');
+      targetRx = 0;
+      targetRy = 0;
+      targetPx = 0;
+      targetPy = 0;
+      targetGlare = 0;
+      startLoop();
+    });
+  });
+}
+
 // === INIT ALL ===
 document.addEventListener('DOMContentLoaded', () => {
   setActiveNav();
@@ -367,4 +466,5 @@ document.addEventListener('DOMContentLoaded', () => {
   initCertModal();
   initContactForm();
   initCursorGlow();
+  init3DTilt();
 });
