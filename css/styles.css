@@ -1151,7 +1151,7 @@ body::before {
 /* === 3D PROFILE TILT & DEPTH === */
 .tilt-3d {
   transform-style: preserve-3d;
-  transform: perspective(1000px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateY(var(--ty, 0px));
+  transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateY(var(--ty, 0px));
   will-change: transform;
 }
 
@@ -1166,7 +1166,7 @@ body::before {
 }
 
 .glass-card.tilt-3d:hover {
-  transform: perspective(1000px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateY(var(--ty, -4px));
+  transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateY(var(--ty, -4px));
 }
 
 .tilt-3d.is-tilting {

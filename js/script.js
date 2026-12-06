@@ -358,13 +358,13 @@ function init3DTilt() {
   const cards = document.querySelectorAll('.tilt-3d');
   if (!cards.length) return;
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  if (window.matchMedia('(pointer: coarse)').matches) return;
 
+  const isCoarsePointer = window.matchMedia('(pointer: coarse)').matches;
   const maxTilt = 10;
   const maxParallax = 6;
   const ease = 0.12;
 
-  cards.forEach(card => {
+  cards.forEach((card, index) => {
     let glare = card.querySelector('.tilt-glare');
     if (!glare) {
       glare = document.createElement('div');
@@ -377,14 +377,11 @@ function init3DTilt() {
     let currentRx = 0, currentRy = 0, currentPx = 0, currentPy = 0, currentGlare = 0;
     let mx = 50, my = 50;
     let rafId = null;
+    let isTouching = false;
+    let isVisible = true;
+    const phaseOffset = index * 1.3;
 
-    function updateFrame() {
-      currentRx += (targetRx - currentRx) * ease;
-      currentRy += (targetRy - currentRy) * ease;
-      currentPx += (targetPx - currentPx) * ease;
-      currentPy += (targetPy - currentPy) * ease;
-      currentGlare += (targetGlare - currentGlare) * ease;
-
+    function applyStyles() {
       card.style.setProperty('--rx', `${currentRx.toFixed(3)}deg`);
       card.style.setProperty('--ry', `${currentRy.toFixed(3)}deg`);
       card.style.setProperty('--px', `${currentPx.toFixed(2)}px`);
@@ -392,6 +389,35 @@ function init3DTilt() {
       card.style.setProperty('--mx', `${mx.toFixed(1)}%`);
       card.style.setProperty('--my', `${my.toFixed(1)}%`);
       card.style.setProperty('--glare-alpha', currentGlare.toFixed(3));
+    }
+
+    function updateFrame(now) {
+      if (isCoarsePointer && !isTouching) {
+        const t = (now || performance.now()) * 0.001 + phaseOffset;
+        targetRx = Math.sin(t * 1.35) * 6.5;
+        targetRy = Math.cos(t * 1.0) * 8.5;
+        targetPx = Math.cos(t * 1.0) * 5;
+        targetPy = Math.sin(t * 1.35) * 4;
+        mx = 50 + Math.cos(t * 1.0) * 28;
+        my = 50 + Math.sin(t * 1.35) * 24;
+        targetGlare = 1;
+      }
+
+      currentRx += (targetRx - currentRx) * ease;
+      currentRy += (targetRy - currentRy) * ease;
+      currentPx += (targetPx - currentPx) * ease;
+      currentPy += (targetPy - currentPy) * ease;
+      currentGlare += (targetGlare - currentGlare) * ease;
+      applyStyles();
+
+      if (isCoarsePointer) {
+        if (isVisible) {
+          rafId = requestAnimationFrame(updateFrame);
+        } else {
+          rafId = null;
+        }
+        return;
+      }
 
       const settled =
         Math.abs(targetRx - currentRx) < 0.01 &&
@@ -416,17 +442,11 @@ function init3DTilt() {
       if (!rafId) rafId = requestAnimationFrame(updateFrame);
     }
 
-    card.addEventListener('mouseenter', () => {
-      card.classList.add('is-tilting');
-      targetGlare = 1;
-      startLoop();
-    });
-
-    card.addEventListener('mousemove', e => {
+    function updateFromClientPoint(clientX, clientY, glareLevel = 1) {
       const rect = card.getBoundingClientRect();
       if (!rect.width || !rect.height) return;
-      const x = (e.clientX - rect.left) / rect.width;
-      const y = (e.clientY - rect.top) / rect.height;
+      const x = (clientX - rect.left) / rect.width;
+      const y = (clientY - rect.top) / rect.height;
       const nx = Math.max(-1, Math.min(1, (x - 0.5) * 2));
       const ny = Math.max(-1, Math.min(1, (y - 0.5) * 2));
 
@@ -434,13 +454,43 @@ function init3DTilt() {
       targetRy = nx * maxTilt;
       targetPx = nx * maxParallax;
       targetPy = ny * maxParallax;
-      mx = x * 100;
-      my = y * 100;
+      mx = Math.max(0, Math.min(100, x * 100));
+      my = Math.max(0, Math.min(100, y * 100));
+      targetGlare = glareLevel;
+      startLoop();
+    }
+
+    if (isCoarsePointer) {
+      card.classList.add('is-tilting');
+      if ('IntersectionObserver' in window) {
+        const observer = new IntersectionObserver(entries => {
+          isVisible = entries[0].isIntersecting;
+          if (isVisible) {
+            startLoop();
+          } else if (rafId) {
+            cancelAnimationFrame(rafId);
+            rafId = null;
+          }
+        }, { threshold: 0.05 });
+        observer.observe(card);
+      }
+      startLoop();
+    }
+
+    card.addEventListener('mouseenter', () => {
+      if (isCoarsePointer) return;
+      card.classList.add('is-tilting');
       targetGlare = 1;
       startLoop();
     });
 
+    card.addEventListener('mousemove', e => {
+      if (isCoarsePointer) return;
+      updateFromClientPoint(e.clientX, e.clientY, 1);
+    });
+
     card.addEventListener('mouseleave', () => {
+      if (isCoarsePointer) return;
       card.classList.remove('is-tilting');
       targetRx = 0;
       targetRy = 0;
@@ -449,6 +499,44 @@ function init3DTilt() {
       targetGlare = 0;
       startLoop();
     });
+
+    card.addEventListener('touchstart', e => {
+      if (!e.touches.length) return;
+      isTouching = true;
+      card.classList.add('is-tilting');
+      updateFromClientPoint(e.touches[0].clientX, e.touches[0].clientY, 1.25);
+    }, { passive: true });
+
+    card.addEventListener('touchmove', e => {
+      if (!e.touches.length) return;
+      updateFromClientPoint(e.touches[0].clientX, e.touches[0].clientY, 1.25);
+    }, { passive: true });
+
+    card.addEventListener('touchend', () => {
+      isTouching = false;
+      if (!isCoarsePointer) {
+        card.classList.remove('is-tilting');
+        targetRx = 0;
+        targetRy = 0;
+        targetPx = 0;
+        targetPy = 0;
+        targetGlare = 0;
+      }
+      startLoop();
+    }, { passive: true });
+
+    card.addEventListener('touchcancel', () => {
+      isTouching = false;
+      if (!isCoarsePointer) {
+        card.classList.remove('is-tilting');
+        targetRx = 0;
+        targetRy = 0;
+        targetPx = 0;
+        targetPy = 0;
+        targetGlare = 0;
+      }
+      startLoop();
+    }, { passive: true });
   });
 }
 
