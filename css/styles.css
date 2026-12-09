@@ -556,6 +556,8 @@ body::before {
   grid-template-columns: 1fr 1fr;
   gap: 1rem;
   margin-bottom: 1.5rem;
+  position: relative;
+  z-index: 3;
 }
 .stat-item {
   text-align: center;
@@ -563,6 +565,21 @@ body::before {
   background: rgba(0,212,255,0.05);
   border-radius: 8px;
   border: 1px solid rgba(0,212,255,0.1);
+}
+.stat-link {
+  display: block;
+  text-decoration: none;
+  cursor: pointer;
+  position: relative;
+  z-index: 4;
+  transition: var(--transition);
+}
+.stat-link:hover,
+.stat-link:focus-visible {
+  background: rgba(0,212,255,0.1);
+  border-color: rgba(0,212,255,0.45);
+  box-shadow: 0 6px 18px rgba(0,212,255,0.15);
+  outline: none;
 }
 .stat-value {
   font-family: var(--font-display);
@@ -1224,9 +1241,9 @@ body::before {
   transform: translateZ(18px);
 }
 
-.status-card.tilt-3d.is-tilting .stat-item:hover {
+.status-card.tilt-3d.is-tilting .stat-link:hover {
   transform: translateZ(30px) translateY(-2px);
-  border-color: rgba(0, 212, 255, 0.35);
+  border-color: rgba(0, 212, 255, 0.45);
   box-shadow: 0 6px 18px rgba(0, 212, 255, 0.15);
 }
 
